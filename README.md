@@ -1,4 +1,6 @@
-# bible_verse_tracker
+# Live Time Bible Verse Tracker
+
+[![tests](https://github.com/seunghk1206/bible_verse_tracker/actions/workflows/tests.yml/badge.svg)](https://github.com/seunghk1206/bible_verse_tracker/actions/workflows/tests.yml)
 
 > Picking this project up? Start with [HANDOFF.md](HANDOFF.md) — it links
 > to per-component docs in [docs/](docs/) and lists the environment
@@ -93,9 +95,25 @@ if so.
 
 ## Tests
 
+Unit tests cover verse recognition end-to-end without any audio, model, or
+GPU — the matcher against reference/quote inputs, the whisper hallucination
+filter, and the mock engine's scripted sermon fed through the matcher (see
+`tests/test_mock_pipeline.py`). They run on every push/PR via GitHub
+Actions ([.github/workflows/tests.yml](.github/workflows/tests.yml)) on
+Python 3.10–3.12.
+
 ```bash
+pip install pytest
+pytest tests/ -v                 # all suites
+
+# each file is also runnable standalone (no pytest needed):
 python tests/test_matcher.py
+python tests/test_textfilter.py
+python tests/test_mock_pipeline.py
 ```
+
+The bible JSONs the tests need are downloaded automatically on first run
+(and cached in CI), so no data setup is required.
 
 ## Layout
 
