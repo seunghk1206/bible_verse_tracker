@@ -1,0 +1,5 @@
+# Requires Python 3.10 or 3.11 (whispercpp's extension is built against 3.10)
+numpy
+sounddevice
+whispercpp
+faster-whisper

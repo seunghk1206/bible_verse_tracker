@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bible Verse Tracker</title>
+<style>
+  :root {
+    /* night: neutral gray (not navy, not brown) */
+    --bg: #141414; --panel: #1c1c1c; --panel2: #252525; --border: #3a3a3a;
+    --text: #e9e9e9; --muted: #9d9d9d; --accent: #d4a94f; --accent2: #c0904e;
+    --accent2-dim: rgba(192, 144, 78, .10); --accent2-line: rgba(192, 144, 78, .4);
+    --btn-text: #151515;
+    --good: #4caf7d; --bad: #e06c75;
+  }
+  body.day {
+    /* day: bright white~ivory */
+    --bg: #fcfbf7; --panel: #ffffff; --panel2: #f4f2ec; --border: #e4e2d8;
+    --text: #26241e; --muted: #8b8880; --accent: #9c7a1d; --accent2: #8a6420;
+    --accent2-dim: rgba(138, 100, 32, .08); --accent2-line: rgba(138, 100, 32, .3);
+    --btn-text: #ffffff;
+    --good: #2f7d4c; --bad: #b23a2e;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    transition: background .2s ease, color .2s ease;
+  }
+  header {
+    display: flex; align-items: center; gap: 12px; padding: 14px 22px;
+    background: var(--panel); border-bottom: 1px solid var(--border);
+  }
+  header h1 { font-size: 17px; margin: 0; font-weight: 650; letter-spacing: .2px; }
+  header .spacer { flex: 1; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--bad); }
+  .dot.on { background: var(--good); box-shadow: 0 0 8px var(--good); }
+  .pill {
+    font-size: 12px; padding: 3px 10px; border-radius: 99px;
+    border: 1px solid var(--border); color: var(--muted); background: var(--panel2);
+  }
+  a.pill { text-decoration: none; }
+  a.pill:hover { color: var(--text); border-color: var(--accent); }
+  main {
+    max-width: 1100px; margin: 0 auto; padding: 22px;
+    display: grid; grid-template-columns: 1.2fr .8fr; gap: 18px;
+  }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+  section {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 12px; padding: 16px 18px;
+  }
+  section h2 {
+    margin: 0 0 10px; font-size: 12px; font-weight: 650; color: var(--muted);
+    text-transform: uppercase; letter-spacing: .12em;
+  }
+  #verse-card { grid-column: 1 / -1; min-height: 150px; }
+  #verse-ref { font-size: 26px; color: var(--accent); font-weight: 700; margin: 4px 0 10px; }
+  #verse-text { font-size: 20px; line-height: 1.6; font-family: Georgia, "Times New Roman", serif; }
+  #verse-meta { margin-top: 10px; font-size: 12px; color: var(--muted); }
+  .placeholder { color: var(--muted); font-style: italic; }
+  #transcript {
+    height: 320px; overflow-y: auto; background: var(--panel2);
+    border-radius: 8px; padding: 12px 14px; font-size: 14px;
+  }
+  #transcript .line { margin-bottom: 8px; }
+  #transcript .line .t { color: var(--muted); font-size: 11px; margin-right: 8px; }
+  #transcript .line .m {
+    color: var(--accent); font-size: 12px; margin-left: 8px; white-space: nowrap;
+  }
+  #partial { color: var(--muted); font-style: italic; }
+  #history { max-height: 320px; overflow-y: auto; }
+  .hit { padding: 9px 0; border-bottom: 1px solid var(--border); }
+  .hit:last-child { border-bottom: 0; }
+  .hit .ref { color: var(--accent); font-weight: 650; }
+  .hit .kind { float: right; font-size: 11px; color: var(--muted); }
+  .hit .txt { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  #try-box { grid-column: 1 / -1; }
+  #try-form { display: flex; gap: 10px; }
+  #try-input {
+    flex: 1; background: var(--panel2); color: var(--text);
+    border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px;
+    font-size: 15px; outline: none;
+  }
+  #try-input:focus { border-color: var(--accent2); }
+  button {
+    background: var(--accent2); color: var(--btn-text); border: 0; border-radius: 8px;
+    padding: 10px 18px; font-size: 14px; font-weight: 650; cursor: pointer;
+  }
+  button:hover { filter: brightness(1.1); }
+  button.pill {
+    background: var(--panel2); color: var(--muted); border: 1px solid var(--border);
+    border-radius: 99px; padding: 3px 10px; font-size: 12px; font-weight: 500;
+  }
+  button.pill:hover { color: var(--text); border-color: var(--accent); filter: none; }
+  #try-result { margin-top: 14px; }
+  .cand { padding: 8px 10px; border-radius: 8px; margin-top: 6px; background: var(--panel2); }
+  .cand .score { float: right; color: var(--muted); font-size: 12px; }
+  .cand.best { border: 1px solid var(--good); }
+  .cand.weak { opacity: .65; }
+  .nomatch { color: var(--bad); font-weight: 650; }
+</style>
+</head>
+<body>
+<header>
+  <h1>📖 Bible Verse Tracker</h1>
+  <span class="dot" id="status-dot"></span>
+  <span class="pill" id="status-text">idle</span>
+  <span class="spacer"></span>
+  <span class="pill" id="lang-pill">…</span>
+  <span class="pill" id="version-pill">…</span>
+  <span class="pill" id="engine-pill">…</span>
+  <a class="pill" id="admin-link" href="#" target="_blank">⚙ admin</a>
+  <button class="pill" id="theme-toggle" type="button" title="toggle day/night mode">☀️ day</button>
+</header>
+
+<main>
+  <section id="verse-card">
+    <h2>Current verse</h2>
+    <div id="verse-ref" class="placeholder">Listening for a verse…</div>
+    <div id="verse-text" class="placeholder">
+      Say a reference (“Genesis 1 1”) or quote a verse
+      (“In the beginning God created the heavens and the earth”).
+    </div>
+    <div id="verse-meta"></div>
+  </section>
+
+  <section>
+    <h2>Live transcript</h2>
+    <div id="transcript"><div id="partial"></div></div>
+  </section>
+
+  <section>
+    <h2>Verse history</h2>
+    <div id="history"><div class="placeholder">No verses detected yet.</div></div>
+  </section>
+
+  <section id="try-box">
+    <h2>Try the matcher</h2>
+    <form id="try-form">
+      <input id="try-input" placeholder='e.g. "Genesis 1, 1" or "for God so loved the world"'
+             autocomplete="off">
+      <button type="submit">Match</button>
+    </form>
+    <div id="try-result"></div>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let settings = null;
+
+// --- day/night mode -------------------------------------------------------
+const THEME_KEY = 'bvt-theme';
+function applyTheme(theme) {
+  document.body.classList.toggle('day', theme === 'day');
+  $('theme-toggle').textContent = theme === 'day' ? '🌙 night' : '☀️ day';
+}
+let theme = localStorage.getItem(THEME_KEY) || 'night';
+applyTheme(theme);
+$('theme-toggle').addEventListener('click', () => {
+  theme = theme === 'day' ? 'night' : 'day';
+  localStorage.setItem(THEME_KEY, theme);
+  applyTheme(theme);
+});
+
+function fmtTime(ts) {
+  return new Date(ts * 1000).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+}
+
+function setStatus(status) {
+  const on = status && status.running;
+  $('status-dot').className = 'dot' + (on ? ' on' : '');
+  $('status-text').textContent = on
+    ? (status.detail || 'listening')
+    : (status && status.error ? 'error: ' + status.error : 'idle');
+}
+
+function setSettings(s) {
+  settings = s;
+  $('lang-pill').textContent = s.language === 'ko' ? '한국어' : 'EN';
+  $('version-pill').textContent = s.version;
+  $('engine-pill').textContent = s.engine;
+  $('admin-link').href = location.protocol + '//' + location.hostname + ':' + s.admin_port + '/';
+}
+
+function refOf(m) { return m.ref_display || m.ref; }
+
+function showMatch(m) {
+  if (!m) return;
+  $('verse-ref').classList.remove('placeholder');
+  $('verse-text').classList.remove('placeholder');
+  $('verse-ref').textContent = refOf(m) + '  (' + m.version + ')';
+  $('verse-text').textContent = m.text || '(chapter reference)';
+  $('verse-meta').textContent =
+    'matched by ' + (m.kind === 'quote' ? 'quotation' : 'reference') +
+    (m.kind === 'quote' ? ' · confidence ' + Math.round(m.score * 100) + '%' : '');
+}
+
+function addHistory(m) {
+  const h = $('history');
+  const ph = h.querySelector('.placeholder');
+  if (ph) ph.remove();
+  const div = document.createElement('div');
+  div.className = 'hit';
+  div.innerHTML = '<span class="kind"></span><span class="ref"></span><div class="txt"></div>';
+  div.querySelector('.ref').textContent = refOf(m);
+  div.querySelector('.kind').textContent = m.kind;
+  div.querySelector('.txt').textContent = (m.text || '').slice(0, 140);
+  h.prepend(div);
+  while (h.children.length > 30) h.lastChild.remove();
+}
+
+function addTranscriptLine(entry) {
+  const box = $('transcript');
+  const line = document.createElement('div');
+  line.className = 'line';
+  const t = document.createElement('span'); t.className = 't';
+  t.textContent = fmtTime(entry.time || Date.now() / 1000);
+  const body = document.createElement('span'); body.textContent = entry.text;
+  line.append(t, body);
+  if (entry.match) {
+    const m = document.createElement('span'); m.className = 'm';
+    m.textContent = '→ ' + refOf(entry.match);
+    line.append(m);
+  }
+  box.insertBefore(line, $('partial'));
+  while (box.children.length > 120) box.firstChild.remove();
+  box.scrollTop = box.scrollHeight;
+}
+
+function applySnapshot(s) {
+  setSettings(s.settings);
+  setStatus(s.status);
+  $('transcript').querySelectorAll('.line').forEach(el => el.remove());
+  s.transcript.forEach(addTranscriptLine);
+  $('partial').textContent = s.partial ? '… ' + s.partial : '';
+  if (s.matches.length) {
+    $('history').innerHTML = '';
+    s.matches.forEach(addHistory);
+    showMatch(s.matches[s.matches.length - 1]);
+  }
+}
+
+function connect() {
+  const es = new EventSource('/api/events');
+  es.onmessage = (ev) => {
+    const e = JSON.parse(ev.data);
+    if (e.type === 'snapshot') applySnapshot(e.snapshot);
+    else if (e.type === 'segment') {
+      if (e.final) {
+        if (e.text) addTranscriptLine({time: Date.now()/1000, text: e.text, match: e.match});
+        $('partial').textContent = '';
+      }
+      else $('partial').textContent = '… ' + e.text;
+      if (e.match) showMatch(e.match);
+    }
+    else if (e.type === 'match') { showMatch(e.match); addHistory(e.match); }
+    else if (e.type === 'status') setStatus(e.status);
+    else if (e.type === 'settings') setSettings(e.settings);
+  };
+  es.onerror = () => { es.close(); setTimeout(connect, 2000); };
+}
+connect();
+
+$('try-form').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const q = $('try-input').value.trim();
+  if (!q) return;
+  const res = await fetch('/api/match?q=' + encodeURIComponent(q));
+  const data = await res.json();
+  const out = $('try-result');
+  out.innerHTML = '';
+  if (data.match) {
+    showMatch(data.match);
+    const d = document.createElement('div');
+    d.className = 'cand best';
+    d.innerHTML = '<span class="score"></span><b class="r"></b> — <span class="x"></span>';
+    d.querySelector('.score').textContent =
+      data.match.kind === 'quote' ? Math.round(data.match.score * 100) + '%' : 'exact reference';
+    d.querySelector('.r').textContent = refOf(data.match);
+    d.querySelector('.x').textContent = data.match.text;
+    out.append(d);
+  } else {
+    const d = document.createElement('div');
+    d.innerHTML = '<span class="nomatch">No match (None)</span> — nothing cleared the confidence threshold.';
+    out.append(d);
+  }
+  (data.candidates || []).forEach((c, i) => {
+    if (data.match && c.ref === data.match.ref) return;
+    const d = document.createElement('div');
+    d.className = 'cand weak';
+    d.innerHTML = '<span class="score"></span><span class="r"></span> — <span class="x"></span>';
+    d.querySelector('.score').textContent = Math.round(c.score * 100) + '%';
+    d.querySelector('.r').textContent = refOf(c);
+    d.querySelector('.x').textContent = c.text.slice(0, 120);
+    out.append(d);
+  });
+});
+</script>
+</body>
+</html>
