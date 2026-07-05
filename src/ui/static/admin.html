@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bible Verse Tracker — Admin</title>
+<style>
+  :root {
+    /* night: neutral gray (not navy, not brown) */
+    --bg: #141414; --panel: #1c1c1c; --panel2: #252525; --border: #3a3a3a;
+    --text: #e9e9e9; --muted: #9d9d9d; --accent: #d4a94f; --accent2: #c0904e;
+    --accent2-dim: rgba(192, 144, 78, .10); --accent2-line: rgba(192, 144, 78, .4);
+    --btn-text: #151515;
+    --good: #4caf7d; --bad: #e06c75;
+  }
+  body.day {
+    /* day: bright white~ivory */
+    --bg: #fcfbf7; --panel: #ffffff; --panel2: #f4f2ec; --border: #e4e2d8;
+    --text: #26241e; --muted: #8b8880; --accent: #9c7a1d; --accent2: #8a6420;
+    --accent2-dim: rgba(138, 100, 32, .08); --accent2-line: rgba(138, 100, 32, .3);
+    --btn-text: #ffffff;
+    --good: #2f7d4c; --bad: #b23a2e;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    transition: background .2s ease, color .2s ease;
+  }
+  header {
+    display: flex; align-items: center; gap: 12px; padding: 14px 22px;
+    background: var(--panel); border-bottom: 1px solid var(--border);
+  }
+  header h1 { font-size: 17px; margin: 0; font-weight: 650; }
+  header .spacer { flex: 1; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--bad); }
+  .dot.on { background: var(--good); box-shadow: 0 0 8px var(--good); }
+  .pill {
+    font-size: 12px; padding: 3px 10px; border-radius: 99px;
+    border: 1px solid var(--border); color: var(--muted); background: var(--panel2);
+    text-decoration: none;
+  }
+  a.pill:hover { color: var(--text); border-color: var(--accent); }
+  main { max-width: 880px; margin: 0 auto; padding: 22px; display: grid; gap: 18px; }
+  section {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 12px; padding: 16px 18px;
+  }
+  section h2 {
+    margin: 0 0 12px; font-size: 12px; font-weight: 650; color: var(--muted);
+    text-transform: uppercase; letter-spacing: .12em;
+  }
+  .row { display: flex; gap: 16px; flex-wrap: wrap; }
+  .sys { font-size: 13px; color: var(--muted); }
+  .sys b { color: var(--text); }
+  .rec {
+    margin-top: 10px; padding: 10px 12px; border-radius: 8px;
+    background: var(--accent2-dim); border: 1px solid var(--accent2-line);
+    font-size: 13px;
+  }
+  .rec b { color: var(--accent2); }
+  label.choice {
+    display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px;
+    border: 1px solid var(--border); border-radius: 8px; cursor: pointer;
+    background: var(--panel2); margin-bottom: 8px;
+  }
+  label.choice:hover { border-color: var(--accent2); }
+  label.choice.selected { border-color: var(--accent2); background: var(--accent2-dim); }
+  label.choice.disabled { opacity: .5; cursor: not-allowed; }
+  label.choice input { margin-top: 4px; }
+  .choice .name { font-weight: 650; }
+  .choice .desc { font-size: 12.5px; color: var(--muted); }
+  .badge {
+    font-size: 10.5px; padding: 2px 8px; border-radius: 99px; margin-left: 8px;
+    background: var(--good); color: var(--btn-text); font-weight: 700; vertical-align: 2px;
+  }
+  .badge.cached { background: var(--panel); color: var(--muted); border: 1px solid var(--border); }
+  select, button {
+    background: var(--panel2); color: var(--text); border: 1px solid var(--border);
+    border-radius: 8px; padding: 9px 14px; font-size: 14px;
+  }
+  button { cursor: pointer; font-weight: 650; }
+  button.primary { background: var(--good); color: var(--btn-text); border: 0; }
+  button.danger { background: var(--bad); color: var(--btn-text); border: 0; }
+  button:hover { filter: brightness(1.1); }
+  button.pill {
+    background: var(--panel2); color: var(--muted); border: 1px solid var(--border);
+    border-radius: 99px; padding: 3px 10px; font-size: 12px; font-weight: 500;
+  }
+  button.pill:hover { color: var(--text); border-color: var(--accent); filter: none; }
+  #toast {
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+    background: var(--panel2); border: 1px solid var(--accent2); color: var(--text);
+    padding: 10px 18px; border-radius: 8px; opacity: 0; transition: opacity .25s;
+    pointer-events: none; font-size: 14px;
+  }
+  #toast.show { opacity: 1; }
+  #engine-status { font-size: 13px; color: var(--muted); margin-top: 8px; min-height: 18px; }
+  #engine-status .err { color: var(--bad); }
+</style>
+</head>
+<body>
+<header>
+  <h1>⚙ Admin — Bible Verse Tracker</h1>
+  <span class="dot" id="status-dot"></span>
+  <span class="pill" id="status-text">idle</span>
+  <span class="spacer"></span>
+  <a class="pill" id="main-link" href="#" target="_blank">← main UI</a>
+  <button class="pill" id="theme-toggle" type="button" title="toggle day/night mode">☀️ day</button>
+</header>
+
+<main>
+  <section>
+    <h2>System</h2>
+    <div class="sys" id="sysinfo">loading…</div>
+    <div class="rec" id="recommendation" hidden></div>
+  </section>
+
+  <section>
+    <h2>Listening</h2>
+    <div class="row">
+      <button class="primary" id="btn-start">▶ Start microphone</button>
+      <button class="danger" id="btn-stop">■ Stop</button>
+      <select id="device"></select>
+    </div>
+    <div id="engine-status"></div>
+  </section>
+
+  <section>
+    <h2>Language</h2>
+    <div id="languages"></div>
+  </section>
+
+  <section>
+    <h2>Speech-to-text engine</h2>
+    <div id="engines"></div>
+  </section>
+
+  <section>
+    <h2>Whisper model</h2>
+    <div id="models"></div>
+  </section>
+
+  <section>
+    <h2>Bible version</h2>
+    <div id="versions"></div>
+  </section>
+</main>
+
+<div id="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let admin = null;
+
+// --- day/night mode -------------------------------------------------------
+const THEME_KEY = 'bvt-theme';
+function applyTheme(theme) {
+  document.body.classList.toggle('day', theme === 'day');
+  $('theme-toggle').textContent = theme === 'day' ? '🌙 night' : '☀️ day';
+}
+let theme = localStorage.getItem(THEME_KEY) || 'night';
+applyTheme(theme);
+$('theme-toggle').addEventListener('click', () => {
+  theme = theme === 'day' ? 'night' : 'day';
+  localStorage.setItem(THEME_KEY, theme);
+  applyTheme(theme);
+});
+
+function toast(msg, ok = true) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.style.borderColor = ok ? 'var(--good)' : 'var(--bad)';
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+async function post(path, body) {
+  const res = await fetch(path, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(body),
+  });
+  return res.json();
+}
+
+async function saveSettings(updates, label) {
+  const r = await post('/api/admin/settings', updates);
+  if (r.ok) toast(label + ' saved');
+  else toast(Object.values(r.errors || {}).join('; ') || 'failed', false);
+  await refresh();
+}
+
+function setStatus(status) {
+  const on = status && status.running;
+  $('status-dot').className = 'dot' + (on ? ' on' : '');
+  $('status-text').textContent = on ? (status.detail || 'listening') : 'idle';
+  const es = $('engine-status');
+  es.innerHTML = '';
+  const span = document.createElement('span');
+  span.textContent = on
+    ? `engine "${status.engine}" running — ${status.detail || ''}`
+    : 'engine stopped';
+  es.append(span);
+  if (status && status.error) {
+    const err = document.createElement('span');
+    err.className = 'err';
+    err.textContent = '  ' + status.error;
+    es.append(err);
+  }
+}
+
+function choice({name, desc, badge, checked, disabled, value, group}) {
+  const label = document.createElement('label');
+  label.className = 'choice' + (checked ? ' selected' : '') + (disabled ? ' disabled' : '');
+  const input = document.createElement('input');
+  input.type = 'radio'; input.name = group; input.value = value;
+  input.checked = checked; input.disabled = disabled;
+  const div = document.createElement('div');
+  const n = document.createElement('div'); n.className = 'name'; n.textContent = name;
+  if (badge) {
+    const b = document.createElement('span');
+    b.className = 'badge' + (badge === 'cached' ? ' cached' : '');
+    b.textContent = badge;
+    n.append(b);
+  }
+  const d = document.createElement('div'); d.className = 'desc'; d.textContent = desc;
+  div.append(n, d);
+  label.append(input, div);
+  return {label, input};
+}
+
+function render() {
+  const a = admin;
+  const s = a.settings;
+  $('main-link').href = location.protocol + '//' + location.hostname + ':' + s.port + '/';
+  setStatus(a.status);
+
+  const sys = a.system;
+  $('sysinfo').innerHTML =
+    `<b>${sys.os}</b> ${sys.arch}${sys.apple_silicon ? ' (Apple Silicon)' : ''} · ` +
+    `<b>${sys.cpu_count}</b> cores · <b>${sys.ram_gb} GB</b> RAM · ` +
+    (sys.has_cuda ? 'NVIDIA GPU available' : 'no NVIDIA GPU');
+
+  const rec = a.recommendation;
+  $('recommendation').hidden = false;
+  $('recommendation').innerHTML =
+    `Recommended for this system: engine <b>${rec.engine}</b> — ${rec.engine_reason}.<br>` +
+    `Model <b>${rec.model}</b> — ${rec.model_reason}.`;
+
+  // languages
+  const lng = $('languages'); lng.innerHTML = '';
+  for (const [code, name] of Object.entries(a.languages)) {
+    const {label, input} = choice({
+      name, group: 'language', value: code,
+      desc: code === 'ko'
+        ? 'Korean bible (개역한글) + Korean speech detection — switching auto-selects a compatible version and model'
+        : 'English bibles + English speech detection',
+      checked: s.language === code, disabled: false,
+    });
+    input.addEventListener('change', () => saveSettings({language: code}, 'Language'));
+    lng.append(label);
+  }
+
+  // engines
+  const eng = $('engines'); eng.innerHTML = '';
+  for (const [id, info] of Object.entries(a.engines)) {
+    const {label, input} = choice({
+      name: id, group: 'engine', value: id,
+      desc: info.reason,
+      badge: info.recommended ? 'recommended' : null,
+      checked: s.engine === id,
+      disabled: !info.available,
+    });
+    input.addEventListener('change', () => saveSettings({engine: id}, 'Engine'));
+    eng.append(label);
+  }
+
+  // models — incompatible ones (wrong language / engine) show why, disabled
+  const mdl = $('models'); mdl.innerHTML = '';
+  for (const [name, m] of Object.entries(a.models)) {
+    const desc = m.compatible
+      ? `${m.note} · ${m.download_mb} MB download · ~${m.ram_mb} MB RAM`
+      : `unavailable — ${m.reason}`;
+    const {label, input} = choice({
+      name, group: 'model', value: name, desc,
+      badge: !m.compatible ? null
+        : name === a.recommendation.model ? 'recommended'
+        : (m.cached ? 'cached' : null),
+      checked: s.model === name,
+      disabled: !m.compatible,
+    });
+    input.addEventListener('change', () => saveSettings({model: name}, 'Model'));
+    mdl.append(label);
+  }
+
+  // versions — only those matching the selected language are enabled
+  const ver = $('versions'); ver.innerHTML = '';
+  for (const [code, v] of Object.entries(a.versions)) {
+    const compatible = v.lang === s.language;
+    const {label, input} = choice({
+      name: code, group: 'version', value: code,
+      desc: compatible ? v.description
+        : `${v.description} — unavailable (requires language: ${a.languages[v.lang] || v.lang})`,
+      checked: s.version === code, disabled: !compatible,
+    });
+    input.addEventListener('change', () => saveSettings({version: code}, 'Bible version'));
+    ver.append(label);
+  }
+
+  // devices
+  const dev = $('device'); dev.innerHTML = '';
+  const opt = document.createElement('option');
+  opt.value = 'default'; opt.textContent = 'Default input device';
+  dev.append(opt);
+  for (const d of a.devices) {
+    const o = document.createElement('option');
+    o.value = d.index;
+    o.textContent = d.name + (d.default ? ' (system default)' : '');
+    if (s.device_index === d.index) o.selected = true;
+    dev.append(o);
+  }
+}
+
+async function refresh() {
+  const res = await fetch('/api/admin/state');
+  admin = await res.json();
+  render();
+}
+
+$('btn-start').addEventListener('click', async () => {
+  const r = await post('/api/admin/listen', {action: 'start'});
+  if (r.ok) toast('Listening started');
+  setStatus(r.status);
+});
+$('btn-stop').addEventListener('click', async () => {
+  const r = await post('/api/admin/listen', {action: 'stop'});
+  if (r.ok) toast('Stopped');
+  setStatus(r.status);
+});
+$('device').addEventListener('change', (e) =>
+  saveSettings({device_index: e.target.value}, 'Input device'));
+
+function connect() {
+  const es = new EventSource('/api/events');
+  es.onmessage = (ev) => {
+    const e = JSON.parse(ev.data);
+    if (e.type === 'status') setStatus(e.status);
+    if (e.type === 'settings') refresh();
+  };
+  es.onerror = () => { es.close(); setTimeout(connect, 2500); };
+}
+
+refresh().then(connect);
+setInterval(() => { if (admin) fetch('/api/admin/state').then(r => r.json()).then(a => { admin = a; setStatus(a.status); }); }, 5000);
+</script>
+</body>
+</html>
